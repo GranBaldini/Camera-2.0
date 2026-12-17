@@ -1,0 +1,21 @@
+# Só entram no Git os arquivos públicos desta lista.
+/*
+!/.gitignore
+!/README.md
+!/VPN.md
+!/ANDROID.md
+!/camera.cjs
+!/movimento.cjs
+!/gravar.cjs
+!/fila.cjs
+!/onedrive.cjs
+!/rotacao.cjs
+!/analisar.cjs
+!/painel.cjs
+!/Painel.html
+!/camera.exemplo.json
+!/config.cjs
+!/camera2.service
+!/package.json
+!/testes.cjs
+!/teste-video.cjs

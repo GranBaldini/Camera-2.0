@@ -1,0 +1,13 @@
+{
+  "name": "camera-2",
+  "version": "2.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test testes.cjs",
+    "test:video": "node teste-video.cjs",
+    "start": "node movimento.cjs --onedrive"
+  }
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Camera 2.0 - gravador ONVIF
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/Camera-2.0
+ExecStart=/usr/bin/env node movimento.cjs --onedrive
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=300
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
