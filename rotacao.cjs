@@ -131,6 +131,10 @@ async function sameRemote(name, sha) {
   return output.trim().split(/\s+/)[0].toLowerCase() === sha
 }
 async function maintain() {
+  if (require('./onedrive.cjs').restrito()) {
+    if (!(await connected())) throw Error('Pasta indisponível')
+    return { free: undefined }
+  }
   const free = await quota(),
     size = localSize()
   const book = read('gravacoes.json', {}),

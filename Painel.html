@@ -8,7 +8,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' file: 'unsafe-inline'; media-src file:; base-uri 'none'; form-action 'none'"
   />
-  <title>Câmera 2.0 • A28</title>
+  <title>Câmera 2.1 • A28</title>
   <style>
     * {
       box-sizing: border-box;
@@ -221,7 +221,7 @@
     <header>
       <div id="group">
         <span class="mark"></span>
-        <h1>Câmera 2.0</h1>
+        <h1>Câmera 2.1</h1>
         <span id="estado">Aguardando o monitor</span>
       </div>
       <div class="sub" id="time"></div>
@@ -264,142 +264,152 @@
     <footer class="line sub">
       <span id="storage"></span
       ><span
-        >No celular, abra OneDrive → Meus arquivos → Camera-A28-Clipes</span
+        >No OneDrive, confira a pasta do aplicativo ou Camera-A28-Clipes</span
       >
     </footer>
   </main>
-  <script src="estado/painel.js"></script>
   <script>
-    const el = (id) => document.getElementById(id),
-      mb = (n) =>
-        (n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) +
-        ' MiB'
-    const dt = (n) =>
-      new Date(n).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-    let filter = 'Todos',
-      current = '',
-      fingerprint = ''
-    function select(x) {
-      current = x.name
-      const url = 'clipes/' + (x.type ? x.type + '/' : '') + x.name
-      el('player').src = url
-      el('link').href = url
-      el('when').textContent = dt(x.at)
-      document
-        .querySelectorAll('.item')
-        .forEach((b) =>
-          b.classList.toggle('chosen', b.dataset.name === current),
+    if (location.protocol !== 'file:') {
+      document.body.textContent =
+        'Abra o painel como arquivo local. Não publique esta pasta.'
+    } else {
+      const el = (id) => document.getElementById(id),
+        mb = (n) =>
+          (n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) +
+          ' MiB'
+      const dt = (n) =>
+        new Date(n).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+      let filter = 'Todos',
+        current = '',
+        fingerprint = ''
+      function select(x) {
+        current = x.name
+        const url = 'clipes/' + (x.type ? x.type + '/' : '') + x.name
+        el('player').src = url
+        el('link').href = url
+        el('when').textContent = dt(x.at)
+        document
+          .querySelectorAll('.item')
+          .forEach((b) =>
+            b.classList.toggle('chosen', b.dataset.name === current),
+          )
+      }
+      function draw(force = false) {
+        const s = window.cameraData
+        if (!s) return
+        const stale = Date.now() - s.updated > 65000
+        const good = !stale && !s.stopped && s.online
+        el('estado').textContent = s.stopped
+          ? 'Monitor parado'
+          : stale
+            ? 'Sem atualização'
+            : !s.online
+              ? 'Sem conexão'
+              : s.recording
+                ? 'Gravando'
+                : 'Monitor ativo'
+        el('estado').className = good ? 'good' : ''
+        el('time').textContent = 'A28  /  Atualização em ' + dt(s.updated)
+        el('alert').textContent = [
+          !good && 'Confira a energia, a rede e o monitor.',
+          s.recordError && 'Falha na gravação.',
+          s.syncError && 'Falha no envio. A fila está salva.',
+          s.quotaError && 'Verifique a conexão ou a rotação do OneDrive.',
+          s.free < 157286400 && 'Pouco espaço no OneDrive.',
+          s.size >= 2e9 && 'Limite local atingido.',
+          s.aiError && 'Análise local indisponível.',
+        ]
+          .filter(Boolean)
+          .join(' ')
+        el('space').textContent = !s.cloud
+          ? 'Modo local'
+          : s.restrito
+            ? 'Pasta do aplicativo'
+            : s.free == null
+              ? 'Consultando'
+              : mb(s.free) + ' livres'
+        el('meter').style.width = Math.min(100, (100 * s.size) / 2e9) + '%'
+        el('rule').textContent =
+          'Armazenamento local • ' +
+          mb(s.size) +
+          ' de 2 GB.' +
+          (s.restrito
+            ? ' Cota e rotação indisponíveis no modo pasta.'
+            : ' O limite de alerta no OneDrive é 150 MiB.')
+        el('storage').textContent =
+          'Câmera A28  /  Horário de Brasília  /  ' +
+          s.items.filter((x) => x.type === 'pendentes-onedrive').length +
+          ' na fila'
+        const key = JSON.stringify(s.items)
+        if (!force && key === fingerprint) return
+        fingerprint = key
+        const items = s.items.filter(
+          (x) =>
+            (filter === 'Todos' ||
+              (filter === 'Pendentes'
+                ? x.type === 'pendentes-onedrive'
+                : x.labels?.includes(filter))) &&
+            (!el('day').value ||
+              dt(x.at).slice(0, 10).split('/').reverse().join('-') ===
+                el('day').value),
         )
-    }
-    function draw(force = false) {
-      const s = window.cameraData
-      if (!s) return
-      const stale = Date.now() - s.updated > 65000
-      const good = !stale && !s.stopped && s.online
-      el('estado').textContent = s.stopped
-        ? 'Monitor parado'
-        : stale
-          ? 'Sem atualização'
-          : !s.online
-            ? 'Sem conexão'
-            : s.recording
-              ? 'Gravando'
-              : 'Monitor ativo'
-      el('estado').className = good ? 'good' : ''
-      el('time').textContent = 'A28  /  Atualização em ' + dt(s.updated)
-      el('alert').textContent = [
-        !good && 'Confira a energia, a rede e o monitor.',
-        s.recordError && 'Falha na gravação.',
-        s.syncError && 'Falha no envio. A fila está salva.',
-        s.quotaError && 'Verifique a conexão ou a rotação do OneDrive.',
-        s.free < 157286400 && 'Pouco espaço no OneDrive.',
-        s.size >= 2e9 && 'Limite local atingido.',
-        s.aiError && 'Análise local indisponível.',
-      ]
-        .filter(Boolean)
-        .join(' ')
-      el('space').textContent = !s.cloud
-        ? 'Modo local'
-        : s.free == null
-          ? 'Consultando'
-          : mb(s.free) + ' livres'
-      el('meter').style.width = Math.min(100, (100 * s.size) / 2e9) + '%'
-      el('rule').textContent =
-        'Armazenamento local • ' +
-        mb(s.size) +
-        ' de 2 GB. O limite de alerta no OneDrive é 150 MiB.'
-      el('storage').textContent =
-        'Câmera A28  /  Horário de Brasília  /  ' +
-        s.items.filter((x) => x.type === 'pendentes-onedrive').length +
-        ' na fila'
-      const key = JSON.stringify(s.items)
-      if (!force && key === fingerprint) return
-      fingerprint = key
-      const items = s.items.filter(
-        (x) =>
-          (filter === 'Todos' ||
-            (filter === 'Pendentes'
-              ? x.type === 'pendentes-onedrive'
-              : x.labels?.includes(filter))) &&
-          (!el('day').value ||
-            dt(x.at).slice(0, 10).split('/').reverse().join('-') ===
-              el('day').value),
+        el('count').textContent = items.length + ' de ' + s.items.length
+        el('list').replaceChildren()
+        if (!items.length) el('list').textContent = 'Nenhum clipe neste filtro.'
+        for (const x of items) {
+          const b = document.createElement('button')
+          b.dataset.name = x.name
+          b.className = 'item' + (x.name === current ? ' chosen' : '')
+          const left = document.createElement('div'),
+            date = document.createElement('b'),
+            meta = document.createElement('small'),
+            label = document.createElement('span')
+          date.textContent = dt(x.at)
+          meta.textContent =
+            (x.labels === null
+              ? 'Sem análise'
+              : x.labels.join(' · ') || 'Sem classificação') +
+            '  ·  ' +
+            mb(x.bytes)
+          label.className = 'badge'
+          label.textContent = x.removed
+            ? 'Cópia local'
+            : x.type === 'confirmados'
+              ? 'Envio verificado'
+              : x.type
+                ? 'Na fila'
+                : 'Local'
+          left.append(date, meta)
+          b.append(left, label)
+          b.onclick = () => select(x)
+          el('list').append(b)
+        }
+        if (!current && items[0]) select(items[0])
+      }
+      document.querySelectorAll('nav button').forEach(
+        (b) =>
+          (b.onclick = () => {
+            filter = b.textContent
+            document
+              .querySelectorAll('nav button')
+              .forEach((t) => t.setAttribute('aria-pressed', t === b))
+            draw(true)
+          }),
       )
-      el('count').textContent = items.length + ' de ' + s.items.length
-      el('list').replaceChildren()
-      if (!items.length) el('list').textContent = 'Nenhum clipe neste filtro.'
-      for (const x of items) {
-        const b = document.createElement('button')
-        b.dataset.name = x.name
-        b.className = 'item' + (x.name === current ? ' chosen' : '')
-        const left = document.createElement('div'),
-          date = document.createElement('b'),
-          meta = document.createElement('small'),
-          label = document.createElement('span')
-        date.textContent = dt(x.at)
-        meta.textContent =
-          (x.labels === null
-            ? 'Sem análise'
-            : x.labels.join(' · ') || 'Sem classificação') +
-          '  ·  ' +
-          mb(x.bytes)
-        label.className = 'badge'
-        label.textContent = x.removed
-          ? 'Cópia local'
-          : x.type === 'confirmados'
-            ? 'Envio verificado'
-            : x.type
-              ? 'Na fila'
-              : 'Local'
-        left.append(date, meta)
-        b.append(left, label)
-        b.onclick = () => select(x)
-        el('list').append(b)
-      }
-      if (!current && items[0]) select(items[0])
-    }
-    document.querySelectorAll('nav button').forEach(
-      (b) =>
-        (b.onclick = () => {
-          filter = b.textContent
-          document
-            .querySelectorAll('nav button')
-            .forEach((t) => t.setAttribute('aria-pressed', t === b))
-          draw(true)
-        }),
-    )
-    el('day').onchange = () => draw(true)
-    draw()
-    setInterval(() => {
-      draw()
-      const t = document.createElement('script')
-      t.src = 'estado/painel.js?v=' + Date.now()
-      t.onload = () => {
-        t.remove()
+      el('day').onchange = () => draw(true)
+      function atualizar() {
         draw()
+        const t = document.createElement('script')
+        t.src = 'estado/painel.js?v=' + Date.now()
+        t.onload = () => {
+          t.remove()
+          draw()
+        }
+        t.onerror = () => t.remove()
+        document.head.append(t)
       }
-      t.onerror = () => t.remove()
-      document.head.append(t)
-    }, 10000)
+      atualizar()
+      setInterval(atualizar, 10000)
+    }
   </script>
 </html>

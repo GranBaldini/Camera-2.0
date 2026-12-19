@@ -31,7 +31,7 @@ Se o Node for anterior ao 22 ou algum pacote não estiver disponível para a arq
 
 ## Faça o primeiro envio
 
-Continue no [cadastro da câmera](README.md#1-cadastre-a-câmera) e na configuração do OneDrive. A autorização pode ser feita no navegador do próprio aparelho se ele conseguir voltar ao rclone. Depois, com o monitor parado, rode no Termux os comandos abaixo.
+Continue no [cadastro da câmera](README.md#1-cadastre-a-câmera) e na configuração do OneDrive. No [modo pasta](SEGURANCA.md), faça o login por código de dispositivo. Para o modo rclone, use o navegador se ele conseguir retornar ao aplicativo. Depois, com o monitor parado, rode no Termux os comandos abaixo.
 
 ```sh
 termux-wake-lock

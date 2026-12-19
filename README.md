@@ -1,4 +1,15 @@
-# Câmera 2.0
+# Câmera 2.1
+
+**Atualização de segurança da Câmera 2.0** · [Como configurar o login, limitar o OneDrive e revisar o que vai para o Git](SEGURANCA.md)
+
+| O que mudou | Como usar |
+| --- | --- |
+| Login ONVIF e RTSP | Use `digest` em câmeras compatíveis e guarde as credenciais fora do Git. |
+| Acesso à nuvem | Use `pasta` para autorizar só a pasta do aplicativo. A integração anterior com rclone continua disponível. |
+| Controle de destino | A ponte RTSP local interrompe redirecionamentos. O painel só carrega dados como arquivo local. |
+| Privacidade na publicação | `npm run proteger` instala verificações locais para commits e envios pelo Git. |
+
+> **Já usa a 2.0?** Leia o [roteiro de migração](SEGURANCA.md#antes-de-migrar) antes de trocar a instalação. Atualizar os arquivos não altera as permissões da conta nem ativa senha no aparelho.
 
 **Grave por movimento no OneDrive com o PC de casa desligado.** A câmera avisa quando algo se move. Um gravador em um servidor Linux acessa o vídeo por uma VPN privada, salva um clipe de 20 segundos e confere o arquivo enviado. No celular, você abre o OneDrive e assiste.
 
@@ -27,7 +38,7 @@ flowchart LR
 
 Pode sair **sem mensalidade adicional** se você já tiver o equipamento ou uma máquina virtual dentro da franquia gratuita e espaço no OneDrive. Confira limites de armazenamento, tráfego, disponibilidade e energia. Um servidor remoto armazena temporariamente as imagens, então use um ambiente em que você confie.
 
-**Validação desta distribuição** · Os testes reproduzem mensagens ONVIF, uma queda de rede, troca de identidade, vídeo sintético e cópia entre pastas com rclone. A instalação por VPN e a alternativa Android precisam ser validadas no ambiente de destino. Não há garantia de funcionamento com qualquer modelo de câmera ou roteador.
+**Validação desta distribuição** · Os testes reproduzem login ONVIF e RTSP Digest, queda de rede, troca de identidade, vídeo H.264 sintético, cópia local com rclone e respostas simuladas do Graph. Valide o login no seu firmware e o envio na sua conta antes de migrar. A instalação por VPN e a alternativa Android precisam ser validadas no ambiente de destino. Não há garantia de funcionamento com qualquer modelo de câmera ou roteador.
 
 ## Antes de instalar
 
@@ -35,7 +46,7 @@ O código foi escrito para a **A28 iCSee X6S-WEQ-H**, com conexão NVR/PC e dete
 
 - ONVIF em TCP `8899`, serviços de dispositivo, mídia e eventos PullPoint. O evento precisa indicar `Motion` com `State` ou `IsMotion` ativo.
 - RTSP em TCP `554`, perfil `000`, vídeo sem áudio. A taxa de referência é 12 quadros por segundo. Ajuste o campo `fps` à câmera.
-- Esta versão usa a URI fornecida pela câmera e não implementa login ONVIF separado. Se o aparelho exigir credenciais que o cliente não suporta, **mantenha a senha** e use um cliente compatível. Isole a câmera em uma rede confiável.
+- [Configure o login da câmera](SEGURANCA.md#login-da-câmera) antes de cadastrar. O modo `digest` requer suporte a UsernameToken no ONVIF e Digest no RTSP. Use `sem-login` somente se o dispositivo já operar assim em uma rede isolada.
 - Reserve o IPv4 da câmera no DHCP do roteador. O programa consulta apenas o endereço privado configurado. Não usa descoberta por broadcast nem exige IP público em casa.
 - Não encaminhe portas da câmera, não use DMZ e não publique a pasta do painel. Confira também UPnP e acesso remoto do fabricante, que o projeto não administra.
 
@@ -43,7 +54,7 @@ O código foi escrito para a **A28 iCSee X6S-WEQ-H**, com conexão NVR/PC e dete
 
 Execute os comandos **na máquina que ficará gravando**. Para a opção principal, [prepare a rota privada primeiro](VPN.md). Em um dispositivo Linux da mesma rede, pule a VPN. No Android, comece [aqui](ANDROID.md).
 
-Instale [Node.js 22 ou superior](https://nodejs.org/), [FFmpeg e FFprobe](https://ffmpeg.org/download.html), [rclone](https://rclone.org/downloads/) recente e Git. Deixe os executáveis no PATH. O gravador básico usa os módulos do Node e funciona sem `npm install`.
+Para executar todos os testes, instale [Node.js 22 ou superior](https://nodejs.org/), [FFmpeg e FFprobe](https://ffmpeg.org/download.html), [rclone](https://rclone.org/downloads/) recente e Git. Deixe os executáveis no PATH. Para o teste RTSP, o FFmpeg precisa de libx264. O modo pasta não usa rclone. O gravador básico usa os módulos do Node e funciona sem `npm install`.
 
 ```sh
 git clone https://github.com/GranBaldini/Camera-2.0.git
@@ -56,13 +67,13 @@ npm test
 npm run test:video
 ```
 
-O primeiro teste usa respostas simuladas. O segundo cria um MP4 temporário, testa um conflito de arquivos e verifica uma cópia local. Nenhum deles precisa da sua câmera ou conta Microsoft.
+O primeiro teste usa respostas simuladas. O segundo cria um MP4 temporário, verifica uma cópia local, testa conflito de arquivos e grava um fluxo H.264 de uma câmera simulada. Nenhum deles precisa da sua câmera ou conta Microsoft.
 
 ### 1. Cadastre a câmera
 
 No Linux, macOS ou Termux, use `cp camera.exemplo.json camera.local.json`. No PowerShell, use `Copy-Item camera.exemplo.json camera.local.json`. Abra **apenas a cópia local** e preencha `ip` com o endereço privado da câmera, sem protocolo ou porta. Confira `fps` e mantenha as duas opções de rotação em `false`.
 
-Em uma rede confiável, confirme o aparelho no roteador e rode um comando por vez.
+Confira também `autenticacao` e `oneDrive` no [guia de segurança](SEGURANCA.md). Em uma rede confiável, confirme o aparelho no roteador e rode um comando por vez.
 
 ```sh
 node camera.cjs cadastrar
@@ -78,7 +89,9 @@ node movimento.cjs --teste
 
 ### 2. Conecte o OneDrive pessoal
 
-Execute `rclone config` como o mesmo usuário que vai iniciar o gravador. Se possível, use uma conta dedicada.
+**Opção recomendada para novas instalações** · Com `"oneDrive": "pasta"`, siga o [passo a passo de autorização da pasta do aplicativo](SEGURANCA.md#onedrive-com-uma-pasta-por-aplicativo). Depois avance para os dois comandos no fim desta seção. Este modo não consulta a cota geral nem exclui clipes automaticamente.
+
+**Opção compatível com a versão 2.0** · Para `"oneDrive": "rclone"`, execute `rclone config` como o mesmo usuário que vai iniciar o gravador. Se possível, use uma conta dedicada.
 
 1. Crie uma conexão chamada **`camera2`** do tipo `onedrive`. Não sobrescreva uma conexão existente.
 2. Nas opções avançadas, defina `access_scopes` exatamente como `Files.ReadWrite offline_access` antes de autorizar. O acesso de escrita pode alcançar outros arquivos da conta. O gravador usa a pasta `Camera-A28-Clipes`.
@@ -90,7 +103,7 @@ node onedrive.cjs
 node movimento.cjs --onedrive
 ```
 
-O primeiro comando verifica a configuração e consulta a cota. Com o monitor rodando, provoque um movimento e procure **Clipes verificados** no terminal. Pare com `Ctrl+C` antes de habilitar um serviço. Para gravar continuamente por eventos só no disco, use `node movimento.cjs`. Os clipes desse modo não entram na fila automaticamente.
+O primeiro comando verifica a pasta do aplicativo ou consulta a cota no modo rclone. Com o monitor rodando, provoque um movimento e procure **Clipes verificados** no terminal. Pare com `Ctrl+C` antes de habilitar um serviço. Para gravar continuamente por eventos só no disco, use `node movimento.cjs`. Os clipes desse modo não entram na fila automaticamente.
 
 ### 3. Deixe o gravador rodando
 
@@ -112,7 +125,7 @@ Para parar, use `systemctl --user stop camera2.service`. Para desativar também 
 
 - [ ] Veja um primeiro clipe no OneDrive e anote o horário. Encerre a sessão do servidor.
 - [ ] Desligue o PC de casa. Aguarde um minuto e passe diante da câmera.
-- [ ] Pelo celular, procure em **OneDrive → Meus arquivos → Camera-A28-Clipes** um arquivo criado depois do desligamento. Abra o vídeo e confirme que mostra esse movimento.
+- [ ] Pelo celular, procure na **pasta do aplicativo** ou em **Camera-A28-Clipes** no modo rclone um arquivo criado depois do desligamento. Abra o vídeo e confirme que mostra esse movimento.
 - [ ] Reinicie o equipamento gravador em um momento seguro e repita o teste para confirmar a inicialização automática.
 
 Se o Wi-Fi cair, o monitor tenta assinar os eventos de novo a cada dez segundos após a falha. A câmera precisa voltar à rede por conta própria. O gravador não recupera eventos perdidos durante a desconexão. Se apenas o envio falhar, os clipes já salvos ficam na fila para nova tentativa.
@@ -125,12 +138,12 @@ Abra [Painel.html](Painel.html) **como arquivo local** no equipamento com os cli
 | --- | --- |
 | `clipes/` | Testes e gravações em modo local |
 | `clipes/pendentes-onedrive/` | MP4 aguardando confirmação |
-| `clipes/confirmados/` | Cópias verificadas por [rclone check --download](https://rclone.org/commands/rclone_check/) |
+| `clipes/confirmados/` | Cópias verificadas por SHA-256 no modo pasta ou por [rclone check --download](https://rclone.org/commands/rclone_check/) |
 | `estado/` | Identidade, índice, status e classificações |
 
-A verificação baixa o conteúdo de volta para comparação e consome tráfego. O programa pausa novas gravações ao atingir 2 GB de vídeos locais ou se houver menos de 1 GB livre no disco. O alerta de nuvem dispara abaixo de 150 MiB.
+A verificação baixa o conteúdo de volta para comparação e consome tráfego. O programa pausa novas gravações ao atingir 2 GB de vídeos locais ou se houver menos de 1 GB livre no disco. No modo rclone, o alerta de nuvem dispara abaixo de 150 MiB.
 
-**Exclusão automática desligada por padrão.** Guarde uma cópia separada do que for importante. No modo OneDrive, quem optar pela rotação pode alterar separadamente `rotacaoLocal` e `rotacaoOneDrive` para `true`. A primeira permite remover cópias locais ao atingir 2 GB. A segunda permite remover clipes da nuvem abaixo de 150 MiB livres. Só entram clipes registrados e verificados há mais de sete dias, com nova conferência do hash remoto. Se nenhum arquivo for elegível, libere espaço manualmente. Arquivos removidos da nuvem podem continuar ocupando espaço na lixeira.
+**Exclusão automática desligada por padrão.** Guarde uma cópia separada do que for importante. No modo rclone, quem optar pela rotação pode alterar separadamente `rotacaoLocal` e `rotacaoOneDrive` para `true`. A primeira permite remover cópias locais ao atingir 2 GB. A segunda permite remover clipes da nuvem abaixo de 150 MiB livres. Só entram clipes registrados e verificados há mais de sete dias, com nova conferência do hash remoto. Se nenhum arquivo for elegível, libere espaço manualmente. Arquivos removidos da nuvem podem continuar ocupando espaço na lixeira.
 
 <details>
 <summary><strong>Opcional · Identificar pessoas e veículos</strong></summary>
@@ -150,7 +163,7 @@ A classificação local acontece depois da confirmação do envio. Os recortes f
 | Identidade divergente | Confira a reserva DHCP. Para uma troca intencional, pare o monitor, guarde a identidade anterior fora do projeto e cadastre o novo dispositivo. |
 | Vídeo acelerado, incompleto ou sem reprodução | FPS, RTSP por TCP, versão do FFmpeg e suporte do player ao codec. Tente abrir o MP4 em um player local compatível. |
 | Fila parada | Conta pessoal, escopos, cota, rede e conflito de nome no destino. O envio não sobrescreve arquivos diferentes. |
-| Serviço falha depois do logout | Confira o linger, o PATH, a pasta de trabalho e a conta que autorizou o rclone. |
+| Serviço falha depois do logout | Confira o linger, o PATH, a pasta de trabalho e a conta que autorizou o envio. |
 
 ## Privacidade
 

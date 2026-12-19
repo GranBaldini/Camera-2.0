@@ -1,6 +1,8 @@
 {
   "ip": "PREENCHA_COM_O_IPV4_PRIVADO",
   "fps": 12,
+  "autenticacao": "digest",
+  "oneDrive": "pasta",
   "rotacaoLocal": false,
   "rotacaoOneDrive": false
 }

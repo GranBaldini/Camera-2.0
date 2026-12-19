@@ -27,7 +27,16 @@ function config() {
   if (!privado(data?.ip)) throw Error('Informe o IPv4 privado da câmera.')
   if (!Number.isInteger(data.fps) || data.fps < 1 || data.fps > 60)
     throw Error('FPS inválido.')
+  const modo = data.autenticacao === undefined ? 'sem-login' : data.autenticacao
+  const drive = data.oneDrive === undefined ? 'rclone' : data.oneDrive
+  if (
+    !['sem-login', 'digest'].includes(modo) ||
+    !['pasta', 'rclone'].includes(drive)
+  )
+    throw Error('Confira autenticacao e oneDrive.')
   return {
+    modo,
+    drive,
     ip: data.ip,
     fps: data.fps,
     rotacaoLocal: data.rotacaoLocal === true,

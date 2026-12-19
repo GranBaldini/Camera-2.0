@@ -1,3 +1,5 @@
+const { acesso, wsse } = require('./acesso.cjs')
+const { validarURI } = require('./rtsp.cjs')
 const { privado: local, config, conferir } = require('./config.cjs')
 const root = (ip) => 'http://' + ip + ':8899/onvif/'
 const events = 'http://www.onvif.org/ver10/events/wsdl'
@@ -10,7 +12,7 @@ async function soap(url, ns, action, body, host = config().ip) {
     )
   )
     throw Error('Destino fora da camera')
-  const xml = `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://www.w3.org/2005/08/addressing" xmlns:m="${ns}" xmlns:t="http://www.onvif.org/ver10/schema" xmlns:w="http://docs.oasis-open.org/wsn/b-2"><s:Header><a:Action>${action}</a:Action><a:To>${url.replaceAll('&', '&amp;')}</a:To><a:MessageID>urn:uuid:${crypto.randomUUID()}</a:MessageID></s:Header><s:Body>${body}</s:Body></s:Envelope>`
+  const xml = `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://www.w3.org/2005/08/addressing" xmlns:m="${ns}" xmlns:t="http://www.onvif.org/ver10/schema" xmlns:w="http://docs.oasis-open.org/wsn/b-2"><s:Header>${wsse(acesso(config().modo))}<a:Action>${action}</a:Action><a:To>${url.replaceAll('&', '&amp;')}</a:To><a:MessageID>urn:uuid:${crypto.randomUUID()}</a:MessageID></s:Header><s:Body>${body}</s:Body></s:Envelope>`
   const r = await fetch(url, {
     method: 'POST',
     redirect: 'error',
@@ -55,9 +57,7 @@ async function uri() {
     `<m:GetStreamUri><m:StreamSetup><t:Stream>RTP-Unicast</t:Stream><t:Transport><t:Protocol>RTSP</t:Protocol></t:Transport></m:StreamSetup><m:ProfileToken>${profile}</m:ProfileToken></m:GetStreamUri>`,
   )
   const u = d.match(/:Uri>([^<]+)/)?.[1].replaceAll('&amp;', '&')
-  if (!u?.startsWith('rtsp://' + ip + ':554/') || /[\s'\\\x00-\x1f]/.test(u))
-    throw Error('URI invalida')
-  return u
+  return validarURI(u, ip)
 }
 // Após trocar de IP por DHCP a A28 pode anunciar o endereço antigo na assinatura.
 // Reaproveitar somente o caminho numérico e fixar a conexão na câmera verificada.

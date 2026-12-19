@@ -92,11 +92,14 @@ function acquire() {
   if (fs.existsSync(lock)) {
     const pid = Number(fs.readFileSync(lock, 'utf8'))
     if (!Number.isSafeInteger(pid) || pid < 1) throw Error('PID invalido')
-    try {
-      process.kill(pid, 0)
-      throw Error('Monitor ja iniciado.')
-    } catch (e) {
-      if (e.code !== 'ESRCH') throw e
+    const boot = Date.now() - require('node:os').uptime() * 1000
+    if (fs.statSync(lock).mtimeMs >= boot - 60000) {
+      try {
+        process.kill(pid, 0)
+        throw Error('Monitor ja iniciado.')
+      } catch (e) {
+        if (e.code !== 'ESRCH') throw e
+      }
     }
     fs.unlinkSync(lock)
   }
@@ -113,10 +116,13 @@ function acquire() {
 async function main() {
   if (process.argv.slice(2).some((a) => !['--onedrive', '--teste'].includes(a)))
     throw Error('Modo desconhecido')
-  require('./config.cjs').config()
+  require('./acesso.cjs').acesso(require('./config.cjs').config().modo)
   acquire()
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  panel.status({ cloud })
+  panel.status({
+    cloud,
+    restrito: cloud && require('./onedrive.cjs').restrito(),
+  })
   if (cloud) {
     if (once) throw Error('Teste apenas local')
     fs.mkdirSync(pending, { recursive: true, mode: 0o700 })
@@ -153,7 +159,9 @@ async function main() {
       )
     } catch (e) {
       panel.health(null)
-      console.error(e.message)
+      console.error(
+        'Falha no monitor. Verifique acesso, rede e identidade da câmera.',
+      )
       if (once) throw e
       await wait(10000)
     }

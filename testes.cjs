@@ -44,7 +44,7 @@ test('somente IPv4 privado e caminho de evento numérico', () => {
 
 test('cadastro isolado, queda de conexão, nova assinatura e bloqueio de troca de câmera', async (t) => {
   const tmp = pasta(t)
-  for (const f of ['camera.cjs', 'config.cjs'])
+  for (const f of ['camera.cjs', 'config.cjs', 'acesso.cjs', 'rtsp.cjs'])
     fs.copyFileSync(path.join(__dirname, f), path.join(tmp, f))
   fs.writeFileSync(
     path.join(tmp, 'camera.local.json'),

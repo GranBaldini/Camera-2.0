@@ -1,12 +1,19 @@
 const { spawn } = require('node:child_process')
 const fs = require('node:fs'),
   path = require('node:path')
+const { ponte } = require('./rtsp.cjs')
+const { acesso } = require('./acesso.cjs')
 const { camera, uri } = require('./camera.cjs')
 const dir = path.join(__dirname, 'clipes')
 const { config } = require('./config.cjs')
 function run(name, args, input, timeout = 45000) {
   return new Promise((resolve, reject) => {
-    const p = spawn(name, args, { windowsHide: true, timeout })
+    const env = { ...process.env }
+    if (name !== 'rclone')
+      for (const key of Object.keys(env))
+        if (/^(?:FFREPORT|AV_LOG_FORCE_COLOR|.*_proxy|RCLONE_.*)$/i.test(key))
+          delete env[key]
+    const p = spawn(name, args, { windowsHide: true, timeout, env })
     let out = ''
     p.stdout.on('data', (b) => (out += b))
     p.stderr.resume()
@@ -22,15 +29,15 @@ function run(name, args, input, timeout = 45000) {
 }
 async function record(seconds = 20) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const { fps } = config()
+  const { fps, ip, modo } = config()
   const url = await uri()
-  if (url.includes("'")) throw Error('URI incompatível')
+  const relay = await ponte(url, ip, acesso(modo))
   const base = path.join(dir, new Date().toISOString().replace(/[:.]/g, '-'))
   const tmp = base + '.part.mp4',
     file = base + '.mp4'
   const list =
     "ffconcat version 1.0\nfile '" +
-    url +
+    relay.local +
     "'\noption rtsp_transport tcp\noption timeout 9000000\n"
   try {
     await run(
@@ -69,6 +76,7 @@ async function record(seconds = 20) {
     fs.renameSync(tmp, file)
     return file
   } finally {
+    relay.fechar()
     fs.rmSync(tmp, { force: true })
   }
 }

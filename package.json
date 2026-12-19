@@ -1,13 +1,15 @@
 {
   "name": "camera-2",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test testes.cjs",
-    "test:video": "node teste-video.cjs",
+    "test": "node --test testes.cjs teste-seguranca.cjs",
+    "test:video": "node teste-video.cjs && node --test teste-rtsp.cjs",
+    "proteger": "node seguranca.cjs instalar",
+    "auditar": "node seguranca.cjs indice",
     "start": "node movimento.cjs --onedrive"
   }
 }
